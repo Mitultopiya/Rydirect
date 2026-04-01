@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  email               String    @unique
+  password            String
+  passwordResetOtp    String?
+  passwordResetExpiry DateTime?
+
+  name                String?
+  bio                 String?
+  profileImageUrl     String?
+  profileTheme        String    @default("minimal")
+  
+  batches             Batch[]
+  links               Link[]
+  tags                Tag[]
+  
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model Batch {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  name                String
+  description         String?
+  links               Link[]
+  userId              String    @db.ObjectId
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([name, userId])
+}
+
+model Tag {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  name                String
+  links               Link[]    @relation(fields: [linkIds], references: [id])
+  linkIds             String[]  @db.ObjectId
+  userId              String    @db.ObjectId
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt           DateTime  @default(now())
+  
+  @@unique([name, userId])
+}
+
+model Link {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  name              String
+  shortCode         String
+  redirectTo        String
+  
+  // Scheduling & Security
+  visibility        LinkVisibility @default(PUBLIC)
+  password          String?
+  isPaused          Boolean   @default(false)
+  activeFrom        DateTime?
+  activeUntil       DateTime?
+  
+  // Custom Icon for UI
+  iconUrl           String?
+  
+  // Redirect Experience
+  useSplashPage       Boolean  @default(false)
+  splashPageDuration  Int      @default(3)
+  splashPageDesign    String   @default("minimal") // "minimal", "branded", "company"
+  
+  // Branding Fields (ONLY for Splash Screens)
+  heroImageUrl      String?
+  ctaText           String?
+  companyName       String?
+  companyLogoUrl    String?
+
+  // Analytics & Relationships
+  clickCount        Int       @default(0)
+  clicks            Click[]
+  tags              Tag[]     @relation(fields: [tagIds], references: [id])
+  tagIds            String[]  @db.ObjectId
+  batchId           String?   @db.ObjectId
+  batch             Batch?    @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  userId            String    @db.ObjectId
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Click {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  clickedAt         DateTime  @default(now())
+  ipAddress         String?
+  userAgent         String?
+  referrer          String?
+  country           String?
+  
+  linkId            String    @db.ObjectId
+  link              Link      @relation(fields: [linkId], references: [id], onDelete: Cascade)
+}
+
+enum LinkVisibility {
+  PUBLIC
+  PRIVATE
+  SHARE
+}
